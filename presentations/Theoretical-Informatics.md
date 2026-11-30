@@ -5756,4 +5756,595 @@ The outer keys name the states. The row keys encode the alphabet. `start` sets t
 [Janet: Bindings](https://janet-lang.org/docs/bindings.html) · [Functions](https://janet-lang.org/docs/functions.html)
 
 [Data structures](https://janet-lang.org/docs/data_structures/index.html) · [Strings](https://janet-lang.org/docs/strings.html) · [Looping](https://janet-lang.org/docs/loop.html)
+===
+title: From DFA to transducers
+author: Josef Pospíšil
+date: 2026-12-01
+---
+# From DFA to transducers
 
+EIEC4E / INFOAN1 · Theoretical Informatics
+
+1 December 2026 · Josef Pospíšil
+
+---
+# Today’s question
+
+The parity DFA tells us whether the number of `1`s is even at the end.
+
+What if we want the parity **after every bit**?
+
+---
+# The seminar starting point
+
+```sh
+janet labs/janet-dfa/parity.janet
+```
+
+Open your seminar implementation. We will reuse its transition lookup and state loop.
+
+---
+# Warm-up: trace 101 🧪
+
+Start in even. Give the state after each bit and the final DFA decision.
+
+---
+# Warm-up: trace 101
+
+## contd.
+
+Even → odd → odd → even. The DFA accepts.
+
+The zero preserves the parity reached after the first `1`.
+
+---
+# Warm-up: the empty word 🧪
+
+Does the DFA accept ε (`""` in Janet)?
+
+---
+# Warm-up: the empty word
+
+## contd.
+
+Yes. It consumes no symbols and stays in the accepting start state.
+
+---
+# What the state remembers
+
+Even and odd describe the number of `1`s in the prefix already read.
+
+A `0` preserves parity. A `1` flips it.
+
+---
+# The existing transition table
+
+| State | `0` | `1` |
+|---|---|---|
+| Even | Even | Odd |
+| Odd | Odd | Even |
+
+---
+# Two words, one DFA answer 🧪
+
+Compare `01` and `10`.
+
+Where does each run finish? Do they take the same route?
+
+---
+# Two words, one DFA answer
+
+## contd.
+
+`01`: even → even → odd.
+
+`10`: even → odd → odd.
+
+Both reject. Their intermediate states differ.
+
+---
+# Two words, two output strings 🧪
+
+Report the parity after each bit as `E` or `O`.
+
+What should `01` and `10` produce?
+
+---
+# Two words, two output strings
+
+## contd.
+
+`01` → `EO`
+
+`10` → `OO`
+
+Their outputs reveal a difference the final decision hides.
+
+---
+# A transducer produces output
+
+The input is still a string of bits.
+
+The result for this machine is a string over the output alphabet Γ = {E, O}.
+
+---
+# The Mealy rule
+
+The **current state and input symbol** determine the next state and the output symbol.
+
+In today’s machine, each transition emits exactly one symbol.
+
+---
+# Two functions on the same pair
+
+`δ(q, a)` gives the next state.
+
+`λ(q, a)` gives the output on that transition.
+
+Here `q` is the current state and `a` is the next input symbol.
+
+---
+# How to read an edge
+
+An edge labelled `1 / O` consumes `1` and emits `O`.
+
+If the edge goes from even to odd, its destination is odd.
+
+---
+# Our parity convention
+
+`E` or `O` reports parity **after** consuming the current bit.
+
+The first output appears only after the first bit.
+
+---
+# Fill the Mealy table 🧪
+
+Give `(next state, output)` for each cell.
+
+| State | `0` | `1` |
+|---|---|---|
+| Even | ? | ? |
+| Odd | ? | ? |
+
+---
+# Fill the Mealy table
+
+## contd.
+
+| State | `0` | `1` |
+|---|---|---|
+| Even | Even, `E` | Odd, `O` |
+| Odd | Odd, `O` | Even, `E` |
+
+---
+# A loop can still emit 🧪
+
+In state odd, read a `0`.
+
+Does the machine move to a different state? Does it emit anything?
+
+---
+# A loop can still emit
+
+## contd.
+
+It remains odd and emits `O`.
+
+One input was consumed and one transition was taken.
+
+---
+# One trace, two things to record
+
+For each input bit, record the source state, the destination state and the emitted symbol.
+
+Read the output column from top to bottom.
+
+---
+# Trace 101 🧪
+
+Start even. Track the output as well as the state.
+
+How does the output compare with the final DFA decision?
+
+---
+# Trace 101
+
+## contd.
+
+| Bit | State after reading | Output |
+|---|---|---|
+| `1` | Odd | `O` |
+| `0` | Odd | `O` |
+| `1` | Even | `E` |
+
+Mealy output: `OOE`. DFA decision: accept.
+
+---
+# What does Mealy emit on ε? 🧪
+
+The start state is even.
+
+Should the output be `E` or the empty string?
+
+---
+# What does Mealy emit on ε?
+
+## contd.
+
+The output is the empty string. The start state is occupied, but no transition occurs.
+
+---
+# The existing Janet loop
+
+```janet
+(defn final-state [input]
+  (var state start)
+  (each byte input
+    (set state (step state byte)))
+  state)
+```
+
+The state update already does the part we need.
+
+---
+# Bytes and state labels
+
+Keep the same representations as in the seminar:
+
+- Input `0` and `1` arrive from `each` as byte values `48` and `49`.
+- The states are `:even` and `:odd`.
+
+---
+# Output from the destination in this example
+
+```janet
+(defn parity-symbol [state]
+  (if (= state :even) "E" "O"))
+```
+
+Call this with the state you just entered. The one-state copier later will show why this shortcut is specific to parity.
+
+---
+# A place to collect the output
+
+```janet
+(def output @"")
+```
+
+The `@` makes a mutable buffer. Give each call a fresh empty buffer.
+
+---
+# Appending one symbol
+
+```janet
+(def output @"")
+(buffer/push-string output "O")
+(buffer/push-string output "E")
+```
+
+Each call appends to the same buffer. No `set` is needed because the buffer itself changes.
+
+---
+# What string did we build? 🧪
+
+```janet
+(def output @"")
+(buffer/push-string output "O")
+(buffer/push-string output "E")
+(string output)
+```
+
+---
+# What string did we build?
+
+## contd.
+
+The result is `"OE"`. We use `(string output)` at the end to return the collected text as a string.
+
+---
+# Where the append belongs
+
+```janet
+(each byte input
+  (set state (step state byte))
+  (buffer/push-string output (parity-symbol state)))
+```
+
+First take the transition. Then report the parity of the new state.
+
+---
+# What if we append first? 🧪
+
+For input `1`, suppose the loop appends the parity symbol **before** updating the state.
+
+Which wrong output would it produce?
+
+---
+# What if we append first?
+
+## contd.
+
+It would emit `E` from the start state. Our convention requires `O`, the parity after the bit.
+
+---
+# Complete Mealy function
+
+Append this to the seminar file, after `start` and `step`.
+
+```janet
+(defn parity-symbol [state]
+  (if (= state :even) "E" "O"))
+
+(defn mealy-parity [input]
+  (var state start)
+  (def output @"")
+  (each byte input
+    (set state (step state byte))
+    (buffer/push-string output (parity-symbol state)))
+  (string output))
+```
+
+---
+# Predict before running 🧪
+
+```janet
+(mealy-parity "")
+(mealy-parity "101")
+(mealy-parity "1011")
+```
+
+---
+# Predict before running
+
+## contd.
+
+`""` → `""`
+
+`"101"` → `"OOE"`
+
+`"1011"` → `"OOEO"`
+
+---
+# The live check
+
+```janet
+(print "[" (mealy-parity "") "]")
+(print "[" (mealy-parity "101") "]")
+(print "[" (mealy-parity "1011") "]")
+```
+
+The display brackets make the empty result visible. They are not part of the output.
+
+---
+# Expected terminal output
+
+```text
+[]
+[OOE]
+[OOEO]
+```
+
+If you kept the seminar’s checks, `All five DFA checks passed.` appears first.
+
+---
+# Invalid input is a different case 🧪
+
+Call `(mealy-parity "10x")` separately.
+
+Should it return `"OO"`?
+
+---
+# Invalid input is a different case
+
+## contd.
+
+No. `step` raises an error at `x` (`Expected 0 or 1` in the lecture baseline; the seminar starter words it differently). The function returns no output string. Its buffer was local to that call.
+
+---
+# Pause
+
+5 minutes
+
+---
+# Moore: output belongs to a state
+
+Keep the same parity transitions.
+
+Assign output `E` to even and `O` to odd. The output function is now `λ(q)`.
+
+---
+# The Moore timing convention
+
+For this lecture, emit the start state’s symbol first, then the symbol of each state entered.
+
+Some presentations omit the initial observation. Say which convention you are using before comparing traces.
+
+---
+# Moore on the empty word 🧪
+
+Before reading any input, the machine occupies even.
+
+Under today’s convention, what do Moore and Mealy each emit on ε?
+
+---
+# Moore on the empty word
+
+## contd.
+
+Moore emits `E` from the initial state.
+
+Mealy emits the empty string because no edge is taken.
+
+---
+# Moore on 101 🧪
+
+Write down the state sequence including the start state. Replace each state with its output.
+
+What was the Mealy result for the same word?
+
+---
+# Moore on 101
+
+## contd.
+
+Even → odd → odd → even.
+
+Moore: `EOOE`. Mealy: `OOE`.
+
+---
+# Output length in today’s machines
+
+For n input symbols:
+
+- Mealy: n output symbols.
+- Moore, with the initial output included: n + 1.
+
+---
+# What changed in the code? 🧪
+
+To obtain today’s Moore parity output, where would you add one append to the Janet function?
+
+---
+# What changed in the code?
+
+## contd.
+
+Append the start state’s label **before** the loop. Then append the destination label after each transition as before.
+
+This works because the parity Mealy labels already agree with the destination states’ outputs.
+
+---
+# Optional live edit: Moore timing
+
+```janet
+(def output @"")
+(buffer/push-string output (parity-symbol state))
+(each byte input
+  (set state (step state byte))
+  (buffer/push-string output (parity-symbol state)))
+```
+
+Use this fragment after `(var state start)`. Return `(string output)` as before.
+
+---
+# What the parity example hides
+
+Both edges that enter even emit `E`.
+
+Both edges that enter odd emit `O`.
+
+Can two edges entering the same state emit different symbols?
+
+---
+# A one-state bit copier 🧪
+
+Design a Mealy machine that copies its input. You have one state, `q`, and alphabet `{0, 1}`.
+
+What edge labels should it have?
+
+---
+# A one-state bit copier
+
+## contd.
+
+Two self-loops on `q`: `0 / 0` and `1 / 1`.
+
+Each bit is emitted on the edge that consumes it.
+
+---
+# Trace the copier 🧪
+
+What does the copier emit on `101` and on ε? Does the state ever change?
+
+---
+# Trace the copier
+
+## contd.
+
+`101` → `101`; ε → empty output.
+
+The state is always `q`. The outgoing edge decides which bit to emit.
+
+---
+# Can one Moore state copy bits? 🧪
+
+To make the comparison fair, ignore the initial Moore output. Can a **one-state** Moore machine then copy both inputs `0` and `1`?
+
+---
+# Can one Moore state copy bits?
+
+## contd.
+
+No. After either input it occupies the same state `q`, which has one fixed output. The two one-bit words must therefore receive the same output.
+
+---
+# The copier as a Mealy table
+
+| Current state | Read `0`: next, output | Read `1`: next, output |
+|---|---|---|
+| `q` | `q`, `0` | `q`, `1` |
+
+A general Mealy implementation can store both values in each cell.
+
+---
+# An optional two-state Moore copier 🧪
+
+Ignoring the initial observation, how could two Moore states copy bits? Give the outputs and transitions.
+
+---
+# An optional two-state Moore copier
+
+## contd.
+
+Use states `q₀` and `q₁`, with outputs `0` and `1`. From either state, on `0` go to `q₀`; on `1` go to `q₁`. Choose `q₀` as start and omit its initial output. Every later state reports the last bit read.
+
+---
+# Three machines, three observations
+
+| Machine | Where we look for its result |
+|---|---|
+| DFA | Final state: accept or reject |
+| Mealy | Output on each transition taken |
+| Moore | Output of the states visited, with timing stated explicitly |
+
+---
+# Exit exercise: input 11 🧪
+
+Give the parity DFA’s decision, the parity Mealy output, and the parity Moore output with the initial observation included.
+
+Explain why the three results differ.
+
+---
+# Exit exercise: input 11
+
+## contd.
+
+The states are even → odd → even.
+
+**DFA:** accept. **Mealy:** `OE`. **Moore:** `EOE`.
+
+---
+# Reference baseline for the live demo
+
+If a seminar copy is unfinished, use this baseline from Lecture 7 before appending the Mealy function.
+
+```janet
+(def start :even)
+(def transitions
+  {:even {48 :even 49 :odd}
+   :odd  {48 :odd  49 :even}})
+
+(defn step [state byte]
+  (def next-state (get (get transitions state) byte))
+  (if (= next-state nil)
+    (error "Expected 0 or 1")
+    next-state))
+```
+
+---
+# References
+
+Lecture 7: Janet essentials and a two-state DFA · [Seminar: a two-state DFA in Janet](https://github.com/pepe/culs-ti-git-practice/tree/main/labs/janet-dfa)
+
+[Janet buffer operations](https://janet-lang.org/api/buffer.html) · [Janet looping](https://janet-lang.org/docs/loop.html)
