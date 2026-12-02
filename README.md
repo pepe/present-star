@@ -88,6 +88,12 @@ slides. *Present* shows the students the slide the lecturer is on, and every
 move after it. *Stop* hides the slides again, the deck still staged, and
 *Close* takes it off the stage.
 
+From its second slide on, every presented slide carries at its foot what
+lecture it is: the deck, its section, its author and date, and the slide's
+number. It goes to the wall with the slide, full screen too, and the
+lecturer sees it on the stage. The footer is drawn, never written into a
+deck or a recording; the deck's first slide says it all already.
+
 A note belongs to its slide, and is saved when the lecturer leaves it. The
 notes are kept by the tree, not in the Markdown, so nothing but the
 presenter ever holds them. When a deck changes, each note goes with its

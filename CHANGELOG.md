@@ -13,6 +13,8 @@ Format for entries is <version-string> - release date.
 - Decks listed from the one saved last.
 - A deck is staged before it is presented: the students see its title, the
   lecturer pages through it alone.
+- A presented slide carries a footer, full screen too: deck, section,
+  author, date and number; the deck's first slide goes without.
 - Notes on the slides, kept by the tree for the presenter only, following
   their slides through every change of the deck.
 - Thickets follow one another by public keys: a relay hands out the live
