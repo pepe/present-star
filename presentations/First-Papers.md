@@ -92,6 +92,7 @@ doi:10.5281/zenodo.24648821
 - So I can cite TWM
 - The realization before the methodology papers: only what is implemented and in use
 - Versioned: later versions grow under one concept DOI
+- About 3,200 words, 9 pages
 
 ===
 ---
@@ -156,12 +157,12 @@ author: Josef Pospíšil
 date: 2026-12-03
 ---
 
-# What academic writing became for me
+# What I learned
 
 - Writing starts with reading, and reading needs a record
 - A decision written down can be revisited
 - AI helps when it proposes and I decide
-- I use wisdom, instincts and imagination
+- I still use wisdom, instincts and imagination
 
 ---
 
