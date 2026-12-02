@@ -23,10 +23,7 @@
   (if-let [live (view :live)]
     (if (live :content)
       [:div {:id "live"}
-       (<slide/> (live :content))
-       [:div {:class "live-line"}
-        (<deck/line/> live)
-        [:span (inc (live :slide)) " / " (live :count)]]]
+       (<slide/> (live :content) nil (if (pos? (live :slide)) live))]
       [:div {:id "live" :class "announced"}
        (<slide/> [:section {:class "title-card"} [:h1 (live :title)]])])
     [:div {:id "live" :class "waiting"}

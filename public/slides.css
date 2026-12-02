@@ -29,10 +29,13 @@
     background: var(--color-base-100);
     color: var(--color-base-content);
     box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
   }
 
   .slide > section {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -40,6 +43,22 @@
     padding: 4.5cqw 6cqw;
     font-size: 2.1cqw;
     line-height: 1.35;
+  }
+
+  /* What lecture this is, at the foot of a presented slide: it goes to the
+     wall with the slide, in the slide's own proportions. */
+  .slide > .foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 2cqw;
+    padding: 0 6cqw 1.5cqw;
+    font-size: 1.3cqw;
+    line-height: 1.35;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .slide:has(> .foot) > section {
+    padding-bottom: 1.5cqw;
   }
 
   .slide :is(h1, h2, h3, h4, h5, h6) {
@@ -365,16 +384,6 @@
     text-align: center;
   }
 
-  .live-line {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.5rem 0.25rem 0;
-    font-size: 0.9rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
   .waiting {
     text-align: center;
   }
@@ -390,7 +399,6 @@
 
   /* Full screen is for the wall: nothing but the slide. */
   body.watching:fullscreen header,
-  body.watching:fullscreen .live-line,
   body.watching:fullscreen .screen-control {
     display: none;
   }

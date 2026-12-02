@@ -37,8 +37,9 @@
         "The live stream starts with what is on now")
 (let [m (sse/mark live)]
   (:stage/move tree :stage "intro")
-  (assert (sse/until live m [`class="announced"` `<h1>The Intro</h1>`])
-          "A deck staged shows its title")
+  (def announced (sse/until live m [`class="announced"` `<h1>The Intro</h1>`]))
+  (assert announced "A deck staged shows its title")
+  (assert-not (string/find "<footer" announced) "and no footer under it")
   (:stage/move tree :next)
   (ev/sleep 0.3)
   (assert-not (string/find "<h2>Two</h2>" (string (sse/until live m [`The Intro`])))
@@ -46,15 +47,19 @@
 (let [m (sse/mark live)]
   (:stage/move tree :previous)
   (:stage/move tree :present)
-  (assert (sse/until live m [`<h1>One</h1>` `The Intro · Josef · 2026-02-23` `1 / 3`])
-          "Presenting it starts the lecture on the open page"))
+  (def sent (sse/until live m [`<h1>One</h1>`]))
+  (assert sent "Presenting it starts the lecture on the open page")
+  (ev/sleep 0.3)
+  (assert-not (string/find "<footer" (string (sse/until live m [`<h1>One</h1>`])))
+              "and its first slide, which says what lecture it is, has no footer"))
 (let [m (sse/mark live)]
   (:stage/move tree :next)
-  (assert (sse/until live m [`<h2>Two</h2>` `<pre><code>(+ 1 2)</code></pre>` `2 / 3`])
-          "and so does every move, code and all"))
+  (assert (sse/until live m [`<h2>Two</h2>` `<pre><code>(+ 1 2)</code></pre>`
+                             `<footer class="foot"><span class="deck-line">The Intro · Josef · 2026-02-23</span><span>2 / 3</span></footer>`])
+          "Every move after it carries at its foot the deck, its author and date, and its number, code and all"))
 (assert (nil? (get-in watcher/initial-state [:view :presentations]))
         "The watcher never holds the decks")
-(assert-not (string/find "Secret third" (string (sse/until live 0 [`2 / 3`])))
+(assert-not (string/find "Secret third" (string (sse/until live 0 [`2 / 3</span></footer>`])))
             "so a slide not yet shown is nowhere in what it sent")
 (let [m (sse/mark live)]
   (:stage/move tree :stop)

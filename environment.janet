@@ -120,15 +120,6 @@
   [deck n]
   (if (and deck n (>= n 0)) (get-in deck [:slides n])))
 
-(defn <slide/>
-  ```
-  One slide as it is shown: the deck's section in a frame that keeps the
-  proportions of a projector, whatever the window.
-  ```
-  [section &opt class]
-  [:div {:class (if class (. "slide " class) "slide")}
-   (or section [:section])])
-
 (defn section/at
   "The section of `deck` its `n`th slide belongs to, or nil."
   [deck n]
@@ -147,6 +138,42 @@
               section))
   [:span {:class "deck-line"}
    (string/join (filter present? [title part author date]) " · ")])
+
+(defn line/at
+  ```
+  What the foot of the `n`th slide of `deck` says: its deck, section,
+  author and date, and its number, a section's own author and date over
+  the deck's. Nil for the deck's first slide, which says it all already.
+
+  A recording numbers its slides as the deck it was recorded from did, so
+  its first slide is that deck's first, not the first one shown.
+  ```
+  [deck n]
+  (def shown (if-let [at (get-in deck [:recorded :at])] (get at n) n))
+  (when (and shown (pos? shown))
+    (def part (or (section/at deck n) {}))
+    {:title (deck :title)
+     :section (part :title)
+     :author (get part :author (deck :author))
+     :date (get part :date (deck :date))
+     :slide shown
+     :count (get-in deck [:recorded :count] (length (get deck :slides [])))}))
+
+(defn <slide/>
+  ```
+  One slide as it is shown: the deck's section in a frame that keeps the
+  proportions of a projector, whatever the window. Given its `line`, the
+  frame carries at its foot what lecture this is, so it goes to the wall
+  with the slide.
+  ```
+  [section &opt class line]
+  [:div {:class (if class (. "slide " class) "slide")}
+   (or section [:section])
+   ;(if line
+      [[:footer {:class "foot"}
+        (<deck/line/> line)
+        [:span (inc (line :slide)) " / " (line :count)]]]
+      [])])
 
 # Events
 (defn refresh/following

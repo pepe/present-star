@@ -97,7 +97,9 @@
                (= 1 (length (string/find-all `class="half next"` sent))))
           "The slide on the stage is clicked through its two halves, the next one is not")
   (assert (= 2 (length (string/find-all `onclick="go(&quot;next&quot;)"` sent)))
-          "and the next half moves on, as the button does"))
+          "and the next half moves on, as the button does")
+  (assert-not (string/find `class="foot"` sent)
+              "The deck's first slide has no footer, and the next one previewed has none"))
 (assert (deep= {:presentation "intro" :slide 0 :presenting false} (:stage tree))
         "The tree decided it, and shows the students nothing yet")
 
@@ -111,8 +113,9 @@
 
 (let [m (sse/mark live)]
   (go `{"move":"next"}`)
-  (assert (sse/until live m [`2 / 2` `This is the last slide.`])
-          "Next pages through the staged deck"))
+  (assert (sse/until live m [`<footer class="foot"><span class="deck-line">The Intro · 2026-02-23</span><span>2 / 2</span></footer>`
+                             `2 / 2` `This is the last slide.`])
+          "Next pages through the staged deck, its slide saying at its foot what lecture it is"))
 (let [m (sse/mark live)]
   (go `{"move":"present"}`)
   (assert (sse/until live m [`<h2>Two</h2>` `Presenting` `2 / 2` `Stop`])
@@ -197,12 +200,17 @@
   (:save-presentation tree "elsewhere--course"
                       @{:title "Course" :modified 1500000000
                         :slides @[[:section [:h1 "Zero"]] [:section [:h1 "Four"]]]
+                        :sections @[@{:title "Parsing" :author "Ada" :date "2026-11-30"
+                                      :first 0 :count 2}]
                         :recorded @{:from "elsewhere" :presentation "course" :count 5
                                     :at @[0 4] :parts @[{} {}]}})
   (:attending/set tree "elsewhere" {:title "Course" :presentation "elsewhere--course" :slide 1})
-  (def shown (sse/until attended a [`Course` `from elsewhere` `<h1>Four</h1>` `slide 5 of 5`
-                                    `Notes` `data-ignore-morph`]))
+  (def shown (sse/until attended a [`Course` `from elsewhere` `<h1>Four</h1>`
+                                    `Course · Parsing · Ada · 2026-11-30` `5 / 5`
+                                    `slide 5 of 5` `Notes` `data-ignore-morph`]))
   (assert shown "A lecture attended elsewhere shows on its recorded slide, with a note to write")
+  (assert (string/find `class="foot"` shown)
+          "and with the footer of the section it was recorded in")
   (assert-not (string/find "Ctrl+←" shown) "whose keys move no deck of this lecturer's")
   (assert-not (string/find `class="half` shown) "and whose slide takes no click")
   (def staged (sse/until live m [`href="/attending"` `class="badge badge-primary badge-sm">1</span>`

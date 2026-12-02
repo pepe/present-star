@@ -68,4 +68,33 @@
 (let [parted {:sections [{:title "A" :first 0 :count 2} {:title "B" :first 2 :count 1}]}]
   (assert (= "B" ((section/at parted 2) :title)) "A slide belongs to the section it falls in")
   (assert (nil? (section/at parted 3)) "and past the last one, to none"))
+(assert (nil? (line/at deck 0)) "The deck's first slide says what lecture it is, and has no footer")
+(assert (deep= [:div {:class "slide"} [:section [:h1 "2"]]
+                [:footer {:class "foot"} [:span {:class "deck-line"} "T · A · D"] [:span 2 " / " 2]]]
+               (<slide/> (slide/at deck 1) nil (line/at deck 1)))
+        "Every slide after it says at its foot what, who, when, and which slide")
+(defn foot "What a slide's footer says." [slide] (last (get-in slide [3 2])))
+(def course
+  {:title "Course" :author "A" :date "D"
+   :sections [{:title "Course" :first 0 :count 2}
+              {:title "Tools" :author "B" :date "E" :first 2 :count 1}]
+   :slides [[:section] [:section] [:section]]})
+(assert (= "Course · A · D" (foot (<slide/> [:section] nil (line/at course 1))))
+        "A section called as its deck is said once")
+(assert (= "Course · Tools · B · E" (foot (<slide/> [:section] nil (line/at course 2))))
+        "and a section's own author and date win over the deck's")
+(assert (= "T" (foot (<slide/> [:section] nil (line/at {:title "T" :slides [1 2]} 1))))
+        "A deck that says no author or date has a footer of its title")
+(def recording
+  {:title "Course"
+   :sections @[@{:title "Parsing" :author "A" :date "D" :first 0 :count 2}]
+   :slides @[[:section] [:section]]
+   :recorded @{:count 9 :at @[3 7]}})
+(let [line (line/at recording 1)]
+  (assert (deep= ["Course · Parsing · A · D" 8 9]
+                 [(last (<deck/line/> line)) (inc (line :slide)) (line :count)])
+          "A recorded slide's footer comes from its recorded section, numbered as it was shown")
+  (assert (line/at recording 0) "and its first slide, not the deck's first, has one"))
+(assert (nil? (line/at (put-in (thaw recording) [:recorded :at] @[0 7]) 0))
+        "while the deck's first, recorded, has none")
 (end-suite)

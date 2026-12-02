@@ -153,7 +153,7 @@
         [:p [:strong title] [:span {:class "muted"} " · from " from]]
         (if (and deck n (slide/at deck n))
           [:div {:class "on-stage"}
-           (<slide/> (slide/at deck n))
+           (<slide/> (slide/at deck n) nil (line/at deck n))
            [:aside {:class "side"}
             [:p {:class "part"} (<source/> deck n)]
             [:h3 "Notes"]
@@ -176,7 +176,7 @@
   (def part (or (section/at deck n) {}))
   (def parted (> (length (get deck :sections [])) 1))
   [:div {:class "on-stage lectern"}
-   [;(<slide/> (slide/at deck n))
+   [;(<slide/> (slide/at deck n) nil (line/at deck n))
     (<half/> "previous" "Previous")
     (<half/> "next" "Next")]
    [:aside {:class "side"}
