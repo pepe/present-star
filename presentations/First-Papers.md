@@ -5,7 +5,7 @@ date: 2026-12-03
 version: 0.1
 ---
 
-# Before the First Paper
+# The First Paper
 
 ## Reading, governing and publishing
 ### On the way to Telos and Ontos
@@ -132,13 +132,9 @@ date: 2026-12-03
 
 ## *Not tree of life, but the thicket*
 
-Software is modelled as a tree, but lives as a thicket
+> Software is modelled as a tree, but lives as a thicket.
 
-AI assistance adds horizontal transfer of code, with no lineage recorded
-
-Tentative: from instantiation (TWM) to design theory (TM)
-
-Ontos: the actual description of the software development methodology
+The actual description of the software development methodology, from instantiation (TWM) to design theory (TM)
 
 ---
 
