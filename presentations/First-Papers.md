@@ -114,8 +114,8 @@ A concept-centric review and theory synthesis (Webster & Watson, 2002; Jaakkola,
 # Telos · structure
 
 1. **Opening** — the porridge question: who decided?
-2. **Beneficiary**, the core — success-critical stakeholders (Boehm & Jain, 2006) against those affected but not involved (Ulrich, 2005); the weight of beneficiaries
-3. **Benefit** — what counts as better, and for whom, win-win (Boehm & Jain, 2006)
+2. **Beneficiary** — success-critical stakeholders and win-win (Boehm & Jain, 2006) against those affected but not involved (Ulrich, 2005)
+3. **Benefit** — a change of the beneficiary's attribute from an input to an output state (Dori, 2016); the weight of beneficiaries
 4. **Governance**, proposed — architecture decision records extended to Telos
 5. **Conclusion**
 
