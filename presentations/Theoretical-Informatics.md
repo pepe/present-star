@@ -6391,19 +6391,19 @@ A task ID is positive and has no leading zero. The whole line must match.
 | `done 120 more` | Invalid: extra token |
 
 ---
-# A familiar recogniser: regex
+# A familiar recognizer: regex
 
 ```text
- *done +[1-9][0-9]* *
+^ *done +[1-9][0-9]* *$
 ```
 
-Use a **full match**. Read the pattern as spaces, the keyword, a required space separator, a positive ID, then optional spaces.
+Read the pattern as optional spaces, the keyword, one or more spaces, a positive ID, then optional spaces. The anchors `^` and `$` make it a **full match**.
 
 ---
 # The same regex, with a capture
 
 ```text
- *done +([1-9][0-9]*) *
+^ *done +([1-9][0-9]*) *$
 ```
 
 The parentheses keep the matched digits. For `done 120`, group 1 is the text `"120"`.
@@ -6411,12 +6411,12 @@ The parentheses keep the matched digits. For `done 120`, group 1 is the text `"1
 ---
 # Recognition and output
 
-A DFA could recognise this command language.
+A DFA could recognize the `done` lines.
 
-Taking text as input and producing useful output recalls a transducer. This parser will return a whole Janet dictionary.
+Last week's transducers emitted an output symbol on every step. This parser returns one structured value at the end: a Janet dictionary.
 
 ---
-# Build the recogniser in Janet
+# Build the recognizer in Janet
 
 A **parsing expression grammar** (PEG) tells us how to match input by composing patterns.
 
@@ -6521,10 +6521,10 @@ The pattern stops after `120`. It has matched a prefix. It never asked whether a
 
 ```janet
 (def done-match
-  '{:s (some " ")
+  '{:S (some " ")
     :_ (any " ")
     :id (* (range "19") (any (range "09")))
-    :main (* :_ "done" :s :id :_ -1)})
+    :main (* :_ "done" :S :id :_ -1)})
 ```
 
 Allow outer spaces, then use `-1` to require end of input.
@@ -6551,10 +6551,10 @@ Keep the recognition rules. Change what the grammar hands back.
 
 ```janet
 (def done-text
-  '{:s (some " ")
+  '{:S (some " ")
     :_ (any " ")
     :id (* (range "19") (any (range "09")))
-    :main (* :_ "done" :s (capture :id) :_ -1)})
+    :main (* :_ "done" :S (capture :id) :_ -1)})
 ```
 
 ---
@@ -6622,11 +6622,11 @@ The PEG operator `(/ pattern function)` calls the function with the pattern's ca
 ```janet
 (def done-grammar
   (peg/compile
-    ~{:s (some " ")
+    ~{:S (some " ")
       :_ (any " ")
       :id (* (range "19") (any (range "09")))
       :main (/ (* :_ "done" (constant :done)
-                  :s (number :id) :_ -1)
+                  :S (number :id) :_ -1)
                ,done-result)}))
 ```
 
@@ -6762,11 +6762,10 @@ The end check fails. The whole pattern fails. It does not reopen the choice.
 This isolates the choice. The assignment needs patterns for arbitrary digits.
 
 ---
-# Put the boundary where it belongs
+# Two ways out of the trap
 
-For these forms, try `NhMm` before `Nh`.
-
-Placement matters too: if a boundary check is **inside** a short alternative, that alternative can fail before the choice commits.
+- Try `NhMm` before `Nh`.
+- Or put the word-end check **inside** each alternative. On `1h30m`, `Nh` then fails at `3`, so the choice goes on to the next form.
 
 ---
 # What if the longer form fails? 🧪
@@ -6925,14 +6924,7 @@ add Pay rent due 2026-02-31
 
 The assignment checks month `01`–`12` and day `01`–`31`. Does this line parse? Should the application schedule it?
 
----
-# Can the parser accept 31 February?
-
-## contd.
-
-It parses under the assignment's rules. The date capture is `{:year 2026 :month 2 :day 31}`.
-
-The application should reject the impossible date when it validates the command. Parsing the command does not execute it.
+Answer it in `ANSWERS.md`, question 2.
 
 ---
 # Open the actual assignment
@@ -6967,6 +6959,11 @@ After each step, test one valid line and one line that nearly matches.
 `done 120` → `{:command :done :id 120}`
 
 One grammar specifies what can be read and what result comes out.
+
+---
+# References
+
+Lecture 8: From DFA to transducers · [Task 3: a command language with a PEG](https://github.com/pepe/culs-ti-git-practice/tree/main/assignments/automata-peg/peg)
 
 [Janet PEG reference](https://janet-lang.org/docs/peg.html)
 
