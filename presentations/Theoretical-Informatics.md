@@ -6348,3 +6348,625 @@ If a seminar copy is unfinished, use this baseline from Lecture 7 before appendi
 Lecture 7: Janet essentials and a two-state DFA · [Seminar: a two-state DFA in Janet](https://github.com/pepe/culs-ti-git-practice/tree/main/labs/janet-dfa)
 
 [Janet buffer operations](https://janet-lang.org/api/buffer.html) · [Janet looping](https://janet-lang.org/docs/loop.html)
+
+===
+title: Reading commands with PEG
+author: Josef Pospíšil
+date: 2026-12-08
+---
+# Reading commands with PEG
+
+EIEC4E / INFOAN1 · Theoretical Informatics
+
+From a match to a meaning
+
+8 December 2026 · Josef Pospíšil
+
+---
+# One line, two questions
+
+`done 120`
+
+1. Is this a valid command?
+2. What does it tell the program to do?
+
+---
+# Which lines are valid? 🧪
+
+- `done 120`
+- `done 0120`
+- `done 120 more`
+
+A task ID is positive and has no leading zero. The whole line must match.
+
+---
+# Which lines are valid?
+
+## contd.
+
+| Input | Verdict |
+|---|---|
+| `done 120` | Valid: ID 120 |
+| `done 0120` | Invalid: leading zero |
+| `done 120 more` | Invalid: extra token |
+
+---
+# A familiar recogniser: regex
+
+```text
+ *done +[1-9][0-9]* *
+```
+
+Use a **full match**. Read the pattern as spaces, the keyword, a required space separator, a positive ID, then optional spaces.
+
+---
+# The same regex, with a capture
+
+```text
+ *done +([1-9][0-9]*) *
+```
+
+The parentheses keep the matched digits. For `done 120`, group 1 is the text `"120"`.
+
+---
+# Recognition and output
+
+A DFA could recognise this command language.
+
+Taking text as input and producing useful output recalls a transducer. This parser will return a whole Janet dictionary.
+
+---
+# Build the recogniser in Janet
+
+A **parsing expression grammar** (PEG) tells us how to match input by composing patterns.
+
+Our first goal: reproduce the three verdicts, before capturing the ID.
+
+---
+# Start with a literal
+
+```janet
+(peg/match "done" "done 120")
+# => @[]
+```
+
+The literal matches the first four bytes. `@[]` means success with no captures.
+
+---
+# What signals failure? 🧪
+
+Predict these two calls:
+
+```janet
+(peg/match "done" "done")
+(peg/match "done" "don")
+```
+
+---
+# What signals failure?
+
+## contd.
+
+```janet
+(peg/match "done" "done") # => @[]
+(peg/match "done" "don")  # => nil
+```
+
+An empty array is still a successful match.
+
+---
+# Sequence: read from left to right
+
+```janet
+(peg/match '(* "done" " " "7") "done 7")
+# => @[]
+```
+
+In a Janet PEG, `(* p q r)` matches the patterns in sequence. Here the leading quote passes the pattern as data.
+
+---
+# Require a separator
+
+```janet
+(some " ")
+```
+
+Match one or more ordinary spaces. This admits `done  7` as well as `done 7`. It does not admit a tab as a separator.
+
+---
+# Describe a positive ID
+
+```janet
+(* (range "19") (any (range "09")))
+```
+
+First digit: `1` through `9`. Remaining digits: zero or more from `0` through `9`.
+
+Here `any` means zero or more repetitions.
+
+---
+# Name the ID pattern
+
+```janet
+(def done-prefix
+  '{:id (* (range "19") (any (range "09")))
+    :main (* "done" (some " ") :id)})
+```
+
+`:main` is the entry rule; `:id` refers to the named pattern.
+
+---
+# Will this fail yet? 🧪
+
+```janet
+(peg/match done-prefix "done 120 more")
+```
+
+Where does the pattern stop? What will Janet return?
+
+---
+# Will this fail yet?
+
+## contd.
+
+```janet
+(peg/match done-prefix "done 120 more")
+# => @[]
+```
+
+The pattern stops after `120`. It has matched a prefix. It never asked whether any input remained.
+
+---
+# Require the whole line
+
+```janet
+(def done-match
+  '{:s (some " ")
+    :_ (any " ")
+    :id (* (range "19") (any (range "09")))
+    :main (* :_ "done" :s :id :_ -1)})
+```
+
+Allow outer spaces, then use `-1` to require end of input.
+
+---
+# Check the boundary cases
+
+```janet
+(peg/match done-match "  done  120  ") # => @[]
+(peg/match done-match "done 0")        # => nil
+(peg/match done-match "done 0120")     # => nil
+(peg/match done-match "done 120 more") # => nil
+```
+
+---
+# What did we learn from the match?
+
+The grammar says the line is valid, but `@[]` does not tell us which task to mark done.
+
+Keep the recognition rules. Change what the grammar hands back.
+
+---
+# Stage 1: capture the digits as text
+
+```janet
+(def done-text
+  '{:s (some " ")
+    :_ (any " ")
+    :id (* (range "19") (any (range "09")))
+    :main (* :_ "done" :s (capture :id) :_ -1)})
+```
+
+---
+# What does this capture keep? 🧪
+
+```janet
+(peg/match done-text "  done  120  ")
+```
+
+Do we get the whole line, the padded ID, or just the digits?
+
+---
+# What does this capture keep?
+
+## contd.
+
+```janet
+(peg/match done-text "  done  120  ")
+# => @["120"]
+```
+
+The ID rule matched the digits. The surrounding rules matched the spaces.
+
+---
+# Stage 2: read the ID as a number
+
+In the same rule, replace:
+
+```janet
+(capture :id)
+```
+
+with:
+
+```janet
+(number :id)
+```
+
+The character pattern stays in `:id`. The conversion happens as part of the match.
+
+---
+# Add a command name to the result
+
+After matching the literal `"done"`, use:
+
+```janet
+(constant :done)
+```
+
+This adds the keyword `:done` to the captures without consuming input. With the numeric capture we now have `@[:done 120]`.
+
+---
+# Stage 3: build the result
+
+```janet
+(defn done-result [command id]
+  {:command command :id id})
+```
+
+The PEG operator `(/ pattern function)` calls the function with the pattern's captures and replaces them with its result.
+
+---
+# Put the pieces together
+
+```janet
+(def done-grammar
+  (peg/compile
+    ~{:s (some " ")
+      :_ (any " ")
+      :id (* (range "19") (any (range "09")))
+      :main (/ (* :_ "done" (constant :done)
+                  :s (number :id) :_ -1)
+               ,done-result)}))
+```
+
+`~` quotes the grammar; the comma inserts the function value.
+
+---
+# Keep the interface small
+
+```janet
+(defn parse-done [line]
+  (first (peg/match done-grammar line)))
+
+(parse-done "done 120")      # => {:command :done :id 120}
+(parse-done "done 120 more") # => nil
+```
+
+The grammar produces one dictionary capture. The outer function just takes it.
+
+---
+# Did we change the language? 🧪
+
+Compare the three stages on our demo inputs:
+
+1. No captures
+2. ID as text
+3. One dictionary
+
+Which verdicts change?
+
+---
+# Did we change the language?
+
+## contd.
+
+None of these verdicts change. Valid inputs still match; malformed inputs still fail.
+
+For `done 120`, the successful match now carries more useful data:
+
+`@[]` → `@["120"]` → one captured dictionary.
+
+---
+# Break
+
+When we come back:
+
+`list week` · `list weekly` · `list #week`
+
+---
+# Where does the word end? 🧪
+
+In each line, is `week` a range, a tag name, or neither?
+
+- `list week`
+- `list weekly`
+- `list #week`
+
+---
+# Where does the word end?
+
+## contd.
+
+- `list week`: range `:week`.
+- `list weekly`: invalid; `week` is only a prefix of `weekly`.
+- `list #week`: tag name `"week"`; no range.
+
+---
+# A reusable whole-word rule
+
+After consuming the token, check that the next byte is a space or that we reached the end.
+
+```janet
+:word-end (+ (look " ") -1)
+```
+
+The check consumes neither a space nor another token.
+
+---
+# Let the separator consume the space
+
+A boundary check asks what comes next.
+
+The separator rule consumes one or more spaces when there is another token. Keeping those roles separate lets both rules be reused.
+
+---
+# Ordered choice
+
+```janet
+(+ p q)
+```
+
+Try `p`. If it fails, try `q` at the original position. If `p` succeeds, this choice is settled.
+
+Think of `+` here as ordered alternatives; it is not the regex repetition operator.
+
+---
+# Duration forms
+
+| Form | Example | Value |
+|---|---|---|
+| `Nh` | `1h` | 60 minutes |
+| `Mm` | `30m` | 30 minutes |
+| `NhMm` | `1h30m` | 90 minutes |
+
+`N` and `M` stand for one or more digits.
+
+---
+# The prefix trap 🧪
+
+Suppose the choice tries `Nh` before `NhMm`, and the end check is **after** the choice.
+
+For `1h30m`, what does the choice consume? What does the whole pattern return?
+
+---
+# The prefix trap
+
+## contd.
+
+`Nh` succeeds on `1h`. The choice returns with `30m` unread.
+
+The end check fails. The whole pattern fails. It does not reopen the choice.
+
+---
+# See the difference with literals
+
+```janet
+(peg/match '(* (+ "1h" "1h30m") -1) "1h30m")
+# => nil
+
+(peg/match '(* (+ "1h30m" "1h") -1) "1h30m")
+# => @[]
+```
+
+This isolates the choice. The assignment needs patterns for arbitrary digits.
+
+---
+# Put the boundary where it belongs
+
+For these forms, try `NhMm` before `Nh`.
+
+Placement matters too: if a boundary check is **inside** a short alternative, that alternative can fail before the choice commits.
+
+---
+# What if the longer form fails? 🧪
+
+Try `NhMm` first, then `Nh`, then `Mm`. Require the whole token.
+
+Predict `1h`, `30m`, and `1h30`.
+
+---
+# What if the longer form fails?
+
+## contd.
+
+- `1h`: longer form fails, `Nh` succeeds → 60.
+- `30m`: `Mm` succeeds → 30.
+- `1h30`: missing final `m`; no form matches the whole token → invalid.
+
+---
+# Pair exercise: design list
+
+```text
+list [today | week | all] TAGS
+```
+
+The range is optional. Tags can repeat. Each present token must start after a separator.
+
+---
+# What should parse return? 🧪
+
+Write a rule outline and exact results:
+
+- `list`
+- `list week #ti`
+- `list #week`
+- `list #ti week`
+
+---
+# What should parse return?
+
+## contd.
+
+| Input | Result |
+|---|---|
+| `list` | `{:command :list :tags []}` |
+| `list week #ti` | `{:command :list :range :week :tags ["ti"]}` |
+| `list #week` | `{:command :list :tags ["week"]}` |
+| `list #ti week` | `nil` |
+
+---
+# A rule outline for list
+
+Read the `list` keyword and check its boundary.
+
+Then read **optional (separator + range)**, followed by **zero or more (separator + tag)**. Finally, allow trailing spaces and require end of input.
+
+---
+# An absent field and an empty collection
+
+No range? Leave the `:range` key out of the result.
+
+No tags on a `list` command? Include `:tags` with an empty list.
+
+---
+# How do the tags become one value?
+
+Each tag rule can capture its name without the `#`.
+
+Use `group` around the repeated tag pattern to collect the names into one capture. Zero tags then gives an empty collection.
+
+---
+# Can two tags touch? 🧪
+
+Compare `list #ti #exam` with `list #ti#exam`.
+
+Which part of your rule explains the difference?
+
+---
+# Can two tags touch?
+
+## contd.
+
+`list #ti #exam` gives tags `["ti" "exam"]`.
+
+`list #ti#exam` fails: the first tag has no whole-word boundary and there is no separator between the two tags.
+
+---
+# Now you have a plan for list
+
+Translate each part into a named Janet rule. Test one feature at a time: no arguments, range, one tag, multiple tags, and wrong order.
+
+Keep the outline; the implementation is yours.
+
+---
+# Why titles need their own rules
+
+```text
+add Read about duet #music
+add Meet at noon
+```
+
+For bare titles, the first whole word `due`, `at` or `for`, or a tag, ends the title.
+
+---
+# Where does each title stop? 🧪
+
+For each line, give the title or explain why the full line fails.
+
+```text
+add Read about duet #music
+add Meet at noon
+```
+
+---
+# Where does each title stop?
+
+## contd.
+
+`Read about duet` is the first title. `duet` is a word, not the keyword `due`.
+
+In the second line, `at` ends the title after `Meet`. The `add` command allows `at TIME` only inside a `due DATE` clause; `noon` is also not a valid `TIME` token.
+
+---
+# Quoting changes the title boundary
+
+```text
+add "Meet at noon"
+add "Read \"Sipser\" ch. 1" #ti
+```
+
+The first title includes the word `at`. The second title contains the quote characters: `Read "Sipser" ch. 1`.
+
+---
+# What to check in a quoted title
+
+The title must contain at least one character. Decode only `\"` and `\\`; reject other backslash escapes.
+
+The closing quote needs a boundary. `add "glued"#ti` is invalid.
+
+---
+# Optionals still have an order
+
+```text
+add   TITLE TAGS [due DATE [at TIME]] [for DURATION]
+start TITLE TAGS [at TIME]
+stop  [at TIME]
+```
+
+For `add`, `at` depends on `due`, and `for` comes after the due clause if both are present. For `start`, `at` can appear on its own.
+
+---
+# Can the parser accept 31 February? 🧪
+
+```text
+add Pay rent due 2026-02-31
+```
+
+The assignment checks month `01`–`12` and day `01`–`31`. Does this line parse? Should the application schedule it?
+
+---
+# Can the parser accept 31 February?
+
+## contd.
+
+It parses under the assignment's rules. The date capture is `{:year 2026 :month 2 :day 31}`.
+
+The application should reject the impossible date when it validates the command. Parsing the command does not execute it.
+
+---
+# Open the actual assignment
+
+[Task 3: a command language with a PEG](https://github.com/pepe/culs-ti-git-practice/tree/main/assignments/automata-peg/peg)
+
+- `README.md`: syntax and return values
+- `command.janet`: grammar skeleton and `parse`
+- `test.janet` and `ANSWERS.md`: self-check and reasoning
+
+---
+# Run the self-check
+
+From `assignments/automata-peg`:
+
+```sh
+janet peg/test.janet
+```
+
+The untouched command skeleton contains a TODO error. Add working rules to see individual checks report successes and failures.
+
+---
+# Your first milestone
+
+Get `done` and bare `stop` to return one dictionary each. Then add optional time to `stop` and try `list`.
+
+After each step, test one valid line and one line that nearly matches.
+
+---
+# From input to instruction
+
+`done 120` → `{:command :done :id 120}`
+
+One grammar specifies what can be read and what result comes out.
+
+[Janet PEG reference](https://janet-lang.org/docs/peg.html)
+
